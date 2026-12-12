@@ -83,7 +83,7 @@ Three details matter:
 - The migration uses `new_sqlite_classes`, not `new_classes`, because the queue stores its rows in Durable Object SQLite. Keep the `v1` tag as it is and never edit it.
 - There are no `vars`. Every tunable lives in the tenant table, and everything sensitive is a Worker secret.
 
-The repository's own [wrangler.jsonc](../wrangler.jsonc) is the same configuration for local development, with comments on each setting.
+The relay repository's own [wrangler.jsonc](https://github.com/Avunu/cloudflare-email-relay/blob/main/wrangler.jsonc) is the same configuration for local development, with comments on each setting.
 
 ## Create the bucket and set the ops token
 
@@ -245,9 +245,9 @@ curl -X POST 'http://localhost:8787/cdn-cgi/local/email?from=jane@example.com&to
   -H 'Content-Type: message/rfc822' --data-binary @test/fixtures/simple.eml
 ```
 
-The development table in [dev/tenants.json](../dev/tenants.json) routes `dev.test` and `*.dev.test` to the `dev` tenant. Uncomment `OPS_TOKEN` in `.dev.vars` if you also want the ops API locally.
+The development table in [dev/tenants.json](https://github.com/Avunu/cloudflare-email-relay/blob/main/dev/tenants.json) routes `dev.test` and `*.dev.test` to the `dev` tenant. Uncomment `OPS_TOKEN` in `.dev.vars` if you also want the ops API locally.
 
-`npm test` runs the unit suite in Node and the integration suite in the Workers runtime, against a fake Odoo and a fake Frappe with four fixture tenants (see [test/integration/outbound.ts](../test/integration/outbound.ts)); `npm run check` runs the formatter, the linter and the type checks.
+`npm test` runs the unit suite in Node and the integration suite in the Workers runtime, against a fake Odoo and a fake Frappe with four fixture tenants (see [test/integration/outbound.ts](https://github.com/Avunu/cloudflare-email-relay/blob/main/test/integration/outbound.ts)); `npm run check` runs the formatter, the linter and the type checks.
 
 ## Related
 

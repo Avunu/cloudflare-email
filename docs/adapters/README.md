@@ -3,7 +3,7 @@ title: Adapters
 description: The Frappe and ERPNext app, the Odoo module and the WordPress plugin that connect a system to Cloudflare Email, and how each one fits with the relay.
 order: 0
 tags: [adapters, frappe, odoo, wordpress]
-updated: 2026-10-06
+updated: 2026-12-12
 ---
 
 An adapter is the part of the suite that lives inside your business system. It does two jobs, and only the first one is mandatory:
@@ -11,12 +11,12 @@ An adapter is the part of the suite that lives inside your business system. It d
 - **Send.** It replaces the system's SMTP connection with a call to the Cloudflare Email Sending API, using an account ID and an API token.
 - **Receive.** It exposes a signed webhook that the [relay](../deploying-the-relay.md) posts incoming mail to, and feeds each message into the system's own inbound mail path.
 
-Each adapter is its own open-source project with its own repository, releases and issue tracker. The guides in this section cover installing and configuring them with the relay; the repository is authoritative for anything version-specific.
+Each adapter is its own open-source project with its own repository, releases, issue tracker and documentation. The guides in this section cover connecting each one to the relay; the adapter's own documentation is the authority for installing and configuring it.
 
 | System                | Adapter                                                                                 | Sends | Receives | Guide                                   |
 | --------------------- | --------------------------------------------------------------------------------------- | ----- | -------- | --------------------------------------- |
 | Frappe 16 and ERPNext | [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)         | Yes   | Yes      | [Frappe and ERPNext](frappe-erpnext.md) |
-| Odoo 18               | [mail_cloudflare](https://github.com/Avunu/avunu-odoo-addons/tree/18.0/mail_cloudflare) | Yes   | Yes      | [Odoo](odoo.md)                         |
+| Odoo 18               | [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) | Yes   | Yes      | [Odoo](odoo.md)                         |
 | WordPress 7.0         | [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email)       | Yes   | No       | [WordPress](wordpress.md)               |
 
 ## Connecting a system, end to end

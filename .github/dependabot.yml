@@ -1,0 +1,27 @@
+version: 2
+
+# Updates merge on green (.github/workflows/dependabot-auto-merge.yml): the Check workflow is the
+# gate, so a submodule bump that drops a project's test vector holds its pull request open.
+updates:
+  # Each submodule follows the branch .gitmodules names for it.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      projects:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        patterns: ["*"]

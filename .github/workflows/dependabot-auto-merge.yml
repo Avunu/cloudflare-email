@@ -1,0 +1,60 @@
+name: Dependabot auto-merge
+
+# Dependabot pull requests, through Avunu/gitops's reusable workflows with their
+# default policy: every one auto-merges, whatever
+# its ecosystem or update type, major bumps and github-actions bumps included. The gate
+# is the test suite, not the update type: GitHub merges once the branch is mergeable and
+# every *required* status check passes, so a bump that breaks something holds its PR
+# open instead of landing on main. Dependabot's github-actions entry moves the pins below.
+#
+# That makes the required checks load-bearing. Without them GitHub considers the PR
+# mergeable the instant it opens and this merges on nothing.
+#
+# update-branches brings each Dependabot pull request that falls behind `main` up to date,
+# after each push to `main` and daily, through the update-branch API (a conflict is left
+# for a person).
+#
+# The org's GitHub App (the variable AVUNU_CI_APP_ID, or a Dependabot secret of that name,
+# and the secret AVUNU_CI_PRIVATE_KEY) enables auto-merge and updates the branches, so a
+# merge raises a push that starts the `main` workflows (nothing is published), and
+# an updated branch starts its checks. Without it, GITHUB_TOKEN, and check.yml is dispatched on
+# an updated branch.
+#
+# Requires (one-time, in repo settings):
+#   • Settings → General → Pull Requests → "Allow auto-merge"
+#   • Settings → Rules → ruleset on `main` requiring the check.yml job ("vectors")
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    # The PR's author, not github.actor (which a re-run by a person changes).
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write # gh pr merge --auto
+      pull-requests: write # gh pr merge --auto
+    uses: Avunu/gitops/.github/workflows/dependabot-auto-merge.yml@81c8a8dbb2dee20ab5defab9a4ff9936dba1541d # v1.0.0
+    # A Dependabot run sees only Dependabot secrets: the App's ID may be one too.
+    secrets:
+      APP_ID: ${{ vars.AVUNU_CI_APP_ID || secrets.AVUNU_CI_APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.AVUNU_CI_PRIVATE_KEY }}
+
+  update-branches:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write # update-branch without the App
+      pull-requests: write # update-branch
+      actions: write # without the App, dispatch check.yml on the new head
+    uses: Avunu/gitops/.github/workflows/dependabot-update-branches.yml@81c8a8dbb2dee20ab5defab9a4ff9936dba1541d # v1.0.0
+    with:
+      dispatch: check.yml
+    secrets:
+      APP_ID: ${{ vars.AVUNU_CI_APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.AVUNU_CI_PRIVATE_KEY }}

@@ -1,0 +1,12 @@
+{
+  "$comment": "Shared test vectors of the relay's inbound contract (docs/reference/inbound-contract.md). Every implementation pins them in its own tests; tools/check-vectors.py checks that each project still does.",
+  "signature": [
+    {
+      "name": "text",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "body": "hello",
+      "signature": "v1=4d583a269f4f276a3fa80ff31b5a01879a848096983222a17893d198418939aa"
+    }
+  ]
+}

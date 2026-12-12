@@ -52,6 +52,8 @@ The cross-implementation test vector every side pins: `HMAC("key", 1700000000, b
 v1=4d583a269f4f276a3fa80ff31b5a01879a848096983222a17893d198418939aa
 ```
 
+The vector is also kept as data in [`spec/inbound-contract.json`](../../spec/inbound-contract.json), and the suite repository's CI fails when a project's tests stop pinning it.
+
 The `v1=` prefix exists so that a `v2=` that also signs the relay ID can be introduced later without a flag day.
 
 Replay protection is the timestamp window. Within it a replayed request must be a no-op, which is why a receiver deduplicates: Odoo ignores a message whose `Message-ID` it has already processed, and Frappe recognises a push it has already processed by `X-Email-Relay-Id`.

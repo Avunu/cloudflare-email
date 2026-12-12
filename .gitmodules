@@ -1,0 +1,16 @@
+[submodule "projects/cloudflare-email-relay"]
+	path = projects/cloudflare-email-relay
+	url = https://github.com/Avunu/cloudflare-email-relay.git
+	branch = main
+[submodule "projects/cloudflare_email_delivery"]
+	path = projects/cloudflare_email_delivery
+	url = https://github.com/Avunu/cloudflare_email_delivery.git
+	branch = develop
+[submodule "projects/mail-addons"]
+	path = projects/mail-addons
+	url = https://github.com/Avunu/mail-addons.git
+	branch = develop
+[submodule "projects/wordpress-cloudflare-email"]
+	path = projects/wordpress-cloudflare-email
+	url = https://github.com/Avunu/wordpress-cloudflare-email.git
+	branch = main
