@@ -13,11 +13,12 @@ An adapter is the part of the suite that lives inside your business system. It d
 
 Each adapter is its own open-source project with its own repository, releases, issue tracker and documentation. The guides in this section cover connecting each one to the relay; the adapter's own documentation is the authority for installing and configuring it.
 
-| System                | Adapter                                                                                 | Sends | Receives | Guide                                   |
-| --------------------- | --------------------------------------------------------------------------------------- | ----- | -------- | --------------------------------------- |
-| Frappe 16 and ERPNext | [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)         | Yes   | Yes      | [Frappe and ERPNext](frappe-erpnext.md) |
-| Odoo 18               | [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) | Yes   | Yes      | [Odoo](odoo.md)                         |
-| WordPress 7.0         | [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email)       | Yes   | No       | [WordPress](wordpress.md)               |
+| System                | Adapter                                                                                 | Sends              | Receives | Guide                                   |
+| --------------------- | --------------------------------------------------------------------------------------- | ------------------ | -------- | --------------------------------------- |
+| Frappe 16 and ERPNext | [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)         | Yes                | Yes      | [Frappe and ERPNext](frappe-erpnext.md) |
+| Odoo 18               | [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare)       | Yes                | Yes      | [Odoo](odoo.md)                         |
+| WordPress 7.0         | [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email)       | Yes                | No       | [WordPress](wordpress.md)               |
+| A mail server         | cloudflare-email-lmtp, in [cloudflare-email](https://github.com/Avunu/cloudflare-email) | Its own SMTP relay | Yes      | [Mail servers](mail-servers.md)         |
 
 ## Connecting a system, end to end
 

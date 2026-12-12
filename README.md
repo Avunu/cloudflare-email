@@ -11,6 +11,8 @@ This repository is the suite's home. It holds:
 | [`docs/`](docs/README.md) | The suite's documentation: how it works, deploying the relay, connecting each system, troubleshooting, the ops API and the inbound contract. Published at [docs.avunu.net/cloudflare-email/](https://docs.avunu.net/cloudflare-email/) by [Avunu/site-docs](https://github.com/Avunu/site-docs). |
 | [`spec/`](spec/inbound-contract.json) | The inbound contract's shared test vectors, as data. |
 | [`tools/check-vectors.py`](tools/check-vectors.py) | Checks the vectors, and that every project that signs or verifies a delivery still pins them in its tests. |
+| [`receiver/`](receiver/cloudflare_email_lmtp.py) | `cloudflare-email-lmtp`: the relay's inbound URL for a mail server of your own (Stalwart, Dovecot, Postfix). It verifies each push and delivers it over LMTP. One standard-library Python file. See [Mail servers](docs/adapters/mail-servers.md). |
+| [`flake.nix`](flake.nix), [`nix/`](nix/module.nix) | The receiver's package and NixOS module (`nixosModules.lmtp`), with a VM test. |
 | `projects/` | Each project of the suite, as a Git submodule. |
 
 ## The projects
@@ -37,7 +39,9 @@ Work on a project in its own repository, or inside its submodule on a branch of 
 ## Checks
 
 ```sh
-python3 tools/check-vectors.py   # standard library only; needs the submodules checked out
+python3 tools/check-vectors.py                                   # needs the submodules checked out
+(cd receiver && python3 -m unittest test_cloudflare_email_lmtp)  # the receiver's unit tests
+nix flake check -L                                               # those again, and the module's VM test
 ```
 
 Pull requests that touch `docs/` are also checked exactly as the documentation site will build them, by the shared workflow of Avunu/site-docs.
