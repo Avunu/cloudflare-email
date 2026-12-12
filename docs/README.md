@@ -13,20 +13,21 @@ This site documents the whole suite. Its source is the [cloudflare-email](https:
 
 ## The four projects
 
-| Project                                                                                 | What it does                                                                                                                                                |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [cloudflare-email-relay](https://github.com/Avunu/cloudflare-email-relay)               | The inbound Worker: stores each message in R2, then delivers it to the right system with signed retries. See [Deploying the relay](deploying-the-relay.md). |
-| [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)         | The Frappe and ERPNext adapter: sends through the API and receives from the relay. See [Frappe and ERPNext](adapters/frappe-erpnext.md).                    |
+| Project                                                                           | What it does                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [cloudflare-email-relay](https://github.com/Avunu/cloudflare-email-relay)         | The inbound Worker: stores each message in R2, then delivers it to the right system with signed retries. See [Deploying the relay](deploying-the-relay.md). |
+| [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)   | The Frappe and ERPNext adapter: sends through the API and receives from the relay. See [Frappe and ERPNext](adapters/frappe-erpnext.md).                    |
 | [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) | The Odoo adapter: sends through the API and receives from the relay. See [Odoo](adapters/odoo.md).                                                          |
-| [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email)       | The WordPress plugin: sends every `wp_mail()` message through the API and keeps a log, outbound only. See [WordPress](adapters/wordpress.md).               |
+| [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email) | The WordPress plugin: sends every `wp_mail()` message through the API and keeps a log, outbound only. See [WordPress](adapters/wordpress.md).               |
 
 Which ones you need depends on the system and on whether it must receive mail:
 
-| System                | Sending                     | Receiving                                  |
-| --------------------- | --------------------------- | ------------------------------------------ |
-| Odoo 18               | `mail_cloudflare`           | `mail_cloudflare` plus the relay           |
-| Frappe 16 and ERPNext | `cloudflare_email_delivery` | `cloudflare_email_delivery` plus the relay |
-| WordPress             | `cloudflare-email` plugin   | Not supported: the plugin is send-only     |
+| System                                            | Sending                                               | Receiving                                  |
+| ------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
+| Odoo 18                                           | `mail_cloudflare`                                     | `mail_cloudflare` plus the relay           |
+| Frappe 16 and ERPNext                             | `cloudflare_email_delivery`                           | `cloudflare_email_delivery` plus the relay |
+| WordPress                                         | `cloudflare-email` plugin                             | Not supported: the plugin is send-only     |
+| Your own mail server (Stalwart, Dovecot, Postfix) | Its own smarthost route to Cloudflare's SMTP endpoint | `cloudflare-email-lmtp` plus the relay     |
 
 ## How a message travels
 
@@ -51,7 +52,7 @@ The ordering on the inbound path is the point of the design: the message is on d
 
 - **Understand the design first.** Read [How the suite works](how-it-works.md).
 - **Stand up the relay.** Follow [Deploying the relay](deploying-the-relay.md), then describe each system as a tenant in [Tenants and secrets](reference/tenants.md).
-- **Connect a system.** Pick the [Frappe and ERPNext](adapters/frappe-erpnext.md), [Odoo](adapters/odoo.md) or [WordPress](adapters/wordpress.md) guide.
+- **Connect a system.** Pick the [Frappe and ERPNext](adapters/frappe-erpnext.md), [Odoo](adapters/odoo.md), [WordPress](adapters/wordpress.md) or [mail server](adapters/mail-servers.md) guide.
 - **Something is not arriving.** Go to [Troubleshooting](troubleshooting.md), which starts from the symptom.
 - **Operate a running relay.** The [Ops API reference](reference/ops-api.md) lists every route, row field and log event.
 - **Build another receiver.** The [Inbound contract](reference/inbound-contract.md) specifies the request the relay sends and the answers it understands.

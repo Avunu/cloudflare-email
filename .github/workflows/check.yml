@@ -24,3 +24,16 @@ jobs:
           submodules: true
 
       - run: python3 -I tools/check-vectors.py
+
+  # The LMTP receiver: its unit tests (run when the package builds) and the NixOS module's VM test.
+  nix:
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: [self-hosted, nixos, kvm]
+    permissions:
+      contents: read # checkout
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: nix flake check -L

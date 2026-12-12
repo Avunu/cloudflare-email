@@ -21,33 +21,33 @@ Keeping them apart means a reviewer can read the committed table without seeing 
 
 ```jsonc
 {
-	"slug": "example-co", // never change it once mail has flowed
-	"platform": "odoo", // "odoo" or "frappe"
-	"domains": ["example.com", "*.example.com"],
-	"enabled": true, // false rejects the tenant's mail at intake
-	"note": "Example Co, ticket 123", // free text, never read
-	"retentionDays": 30,
-	"maxAttempts": 32,
-	"backoffSeconds": [60, 300, 900, 3600, 21600], // the last value repeats
-	"deliveryTimeoutSeconds": 30,
-	"deliveryDelaySeconds": 0,
+  "slug": "example-co", // never change it once mail has flowed
+  "platform": "odoo", // "odoo", "frappe" or "lmtp"
+  "domains": ["example.com", "*.example.com"],
+  "enabled": true, // false rejects the tenant's mail at intake
+  "note": "Example Co, ticket 123", // free text, never read
+  "retentionDays": 30,
+  "maxAttempts": 32,
+  "backoffSeconds": [60, 300, 900, 3600, 21600], // the last value repeats
+  "deliveryTimeoutSeconds": 30,
+  "deliveryDelaySeconds": 0,
 }
 ```
 
 Only `slug`, `platform` and `domains` are required. The comments are for this page: `tenants.json` itself is plain JSON.
 
-| Field                    | Meaning                                                                                                                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`                   | Lowercase letters, digits and hyphens, 1 to 63 characters, starting with a letter or digit. It names the queue, the R2 prefix and the secret, so it is immutable once mail has flowed. |
-| `platform`               | `odoo` or `frappe`. It is recorded for operators and shown by the ops API; the delivery contract is identical for both.                                                                |
-| `domains`                | At least one recipient domain routed to this tenant. See "Domains" below.                                                                                                              |
-| `enabled`                | Default `true`. When `false`, mail for the tenant's domains is rejected at intake with "Recipient domain is disabled on this relay". The tenant's queue stays reachable.               |
-| `note`                   | Free text up to 200 characters, for operators (a ticket number, say). The code never reads it.                                                                                         |
-| `retentionDays`          | Default 30, from 0 to 3650. Days a delivered message stays in R2 before it and its row are purged. `0` purges it as soon as the ERP accepts it.                                        |
-| `maxAttempts`            | Default 32, from 1 to 10,000. Attempts before a message is marked `dead`. 32 is about seven days on the default schedule.                                                              |
-| `backoffSeconds`         | Default `[60, 300, 900, 3600, 21600]`: a list of one or more delays in seconds, applied by attempt number. The last value repeats for every later attempt.                             |
-| `deliveryTimeoutSeconds` | Default 30, from 1 to 60. The timeout of one delivery attempt; a timeout counts as a transient failure and is retried.                                                                 |
-| `deliveryDelaySeconds`   | Default 0, up to seven days. A wait before the first attempt. Leave it at 0 in production: the integration tests raise it so that alarms fire on demand.                               |
+| Field                    | Meaning                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`                   | Lowercase letters, digits and hyphens, 1 to 63 characters, starting with a letter or digit. It names the queue, the R2 prefix and the secret, so it is immutable once mail has flowed.                     |
+| `platform`               | `odoo`, `frappe` or `lmtp` (a [mail server](../adapters/mail-servers.md) behind cloudflare-email-lmtp). It is recorded for operators and shown by the ops API; the delivery contract is identical for all. |
+| `domains`                | At least one recipient domain routed to this tenant. See "Domains" below.                                                                                                                                  |
+| `enabled`                | Default `true`. When `false`, mail for the tenant's domains is rejected at intake with "Recipient domain is disabled on this relay". The tenant's queue stays reachable.                                   |
+| `note`                   | Free text up to 200 characters, for operators (a ticket number, say). The code never reads it.                                                                                                             |
+| `retentionDays`          | Default 30, from 0 to 3650. Days a delivered message stays in R2 before it and its row are purged. `0` purges it as soon as the ERP accepts it.                                                            |
+| `maxAttempts`            | Default 32, from 1 to 10,000. Attempts before a message is marked `dead`. 32 is about seven days on the default schedule.                                                                                  |
+| `backoffSeconds`         | Default `[60, 300, 900, 3600, 21600]`: a list of one or more delays in seconds, applied by attempt number. The last value repeats for every later attempt.                                                 |
+| `deliveryTimeoutSeconds` | Default 30, from 1 to 60. The timeout of one delivery attempt; a timeout counts as a transient failure and is retried.                                                                                     |
+| `deliveryDelaySeconds`   | Default 0, up to seven days. A wait before the first attempt. Leave it at 0 in production: the integration tests raise it so that alarms fire on demand.                                                   |
 
 ### Domains
 
@@ -89,10 +89,10 @@ The value is a JSON string:
 
 ```json
 {
-	"inboundUrl": "https://erp.example.com/mail_cloudflare/inbound/<KEY>",
-	"secret": "<SHARED_SECRET>",
-	"accessClientId": "<ACCESS_CLIENT_ID>",
-	"accessClientSecret": "<ACCESS_CLIENT_SECRET>"
+  "inboundUrl": "https://erp.example.com/mail_cloudflare/inbound/<KEY>",
+  "secret": "<SHARED_SECRET>",
+  "accessClientId": "<ACCESS_CLIENT_ID>",
+  "accessClientSecret": "<ACCESS_CLIENT_SECRET>"
 }
 ```
 
