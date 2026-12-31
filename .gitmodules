@@ -1,6 +1,6 @@
-[submodule "projects/cloudflare-email-relay"]
-	path = projects/cloudflare-email-relay
-	url = https://github.com/Avunu/cloudflare-email-relay.git
+[submodule "projects/email-relay-worker"]
+	path = projects/email-relay-worker
+	url = https://github.com/Avunu/email-relay-worker.git
 	branch = main
 [submodule "projects/cloudflare_email_delivery"]
 	path = projects/cloudflare_email_delivery

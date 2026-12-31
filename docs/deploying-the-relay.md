@@ -32,7 +32,7 @@ You need:
 
 ## Layout of a deployment
 
-The package, `@avunu/cloudflare-email-relay`, holds all of the relay logic. A deployment is a small repository of your own with three files per Worker:
+The package, `@avunu/email-relay-worker`, holds all of the relay logic. A deployment is a small repository of your own with three files per Worker:
 
 ```text
 index.ts        the wrapper that builds the relay
@@ -40,14 +40,14 @@ tenants.json    the committed tenant table
 wrangler.jsonc  Worker name, account, R2 bucket, Durable Object binding and migration
 ```
 
-The package is published to GitHub Packages (`https://npm.pkg.github.com`). Install it in your deployment repository with `npm install @avunu/cloudflare-email-relay`, after pointing the `@avunu` npm scope at that registry. Registry authentication is outside this guide: see GitHub's documentation for its npm registry.
+The package is published to the public npm registry. Install it in your deployment repository with `npm install @avunu/email-relay-worker`. No registry authentication is needed.
 
 ### The wrapper
 
 Create `index.ts`:
 
 ```ts
-import { createRelay } from "@avunu/cloudflare-email-relay";
+import { createRelay } from "@avunu/email-relay-worker";
 import tenants from "./tenants.json";
 
 const relay = createRelay({ tenants });
@@ -83,7 +83,7 @@ Three details matter:
 - The migration uses `new_sqlite_classes`, not `new_classes`, because the queue stores its rows in Durable Object SQLite. Keep the `v1` tag as it is and never edit it.
 - There are no `vars`. Every tunable lives in the tenant table, and everything sensitive is a Worker secret.
 
-The relay repository's own [wrangler.jsonc](https://github.com/Avunu/cloudflare-email-relay/blob/main/wrangler.jsonc) is the same configuration for local development, with comments on each setting.
+The relay repository's own [wrangler.jsonc](https://github.com/Avunu/email-relay-worker/blob/main/wrangler.jsonc) is the same configuration for local development, with comments on each setting.
 
 ## Create the bucket and set the ops token
 
@@ -230,7 +230,7 @@ curl -X POST -H "Authorization: Bearer <OPS_TOKEN>" "https://email-relay.<ACCOUN
 
 ## Test locally first
 
-You can run the relay on your machine against a local ERP before touching Cloudflare. In a checkout of the [relay repository](https://github.com/Avunu/cloudflare-email-relay):
+You can run the relay on your machine against a local ERP before touching Cloudflare. In a checkout of the [relay repository](https://github.com/Avunu/email-relay-worker):
 
 ```bash
 npm ci
@@ -245,9 +245,9 @@ curl -X POST 'http://localhost:8787/cdn-cgi/local/email?from=jane@example.com&to
   -H 'Content-Type: message/rfc822' --data-binary @test/fixtures/simple.eml
 ```
 
-The development table in [dev/tenants.json](https://github.com/Avunu/cloudflare-email-relay/blob/main/dev/tenants.json) routes `dev.test` and `*.dev.test` to the `dev` tenant. Uncomment `OPS_TOKEN` in `.dev.vars` if you also want the ops API locally.
+The development table in [dev/tenants.json](https://github.com/Avunu/email-relay-worker/blob/main/dev/tenants.json) routes `dev.test` and `*.dev.test` to the `dev` tenant. Uncomment `OPS_TOKEN` in `.dev.vars` if you also want the ops API locally.
 
-`npm test` runs the unit suite in Node and the integration suite in the Workers runtime, against a fake Odoo and a fake Frappe with four fixture tenants (see [test/integration/outbound.ts](https://github.com/Avunu/cloudflare-email-relay/blob/main/test/integration/outbound.ts)); `npm run check` runs the formatter, the linter and the type checks.
+`npm test` runs the unit suite in Node and the integration suite in the Workers runtime, against a fake Odoo and a fake Frappe with four fixture tenants (see [test/integration/outbound.ts](https://github.com/Avunu/email-relay-worker/blob/main/test/integration/outbound.ts)); `npm run check` runs the formatter, the linter and the type checks.
 
 ## Related
 

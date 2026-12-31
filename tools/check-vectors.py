@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The projects that implement the contract, and where each one's tests live.
 PROJECTS = {
-    "cloudflare-email-relay": ["test"],
+    "email-relay-worker": ["test"],
     "cloudflare_email_delivery": ["cloudflare_email_delivery/tests"],
     "mail-addons": ["mail_cloudflare/tests"],
 }
