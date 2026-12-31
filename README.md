@@ -21,7 +21,7 @@ Each project keeps its own repository, releases, issue tracker and documentation
 
 | Submodule | Project | Tracks |
 | --- | --- | --- |
-| `projects/cloudflare-email-relay` | [cloudflare-email-relay](https://github.com/Avunu/cloudflare-email-relay): the multi-tenant inbound Worker | `main` |
+| `projects/email-relay-worker` | [email-relay-worker](https://github.com/Avunu/email-relay-worker): the multi-tenant inbound Worker | `main` |
 | `projects/cloudflare_email_delivery` | [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery): the Frappe and ERPNext app | `develop` |
 | `projects/mail-addons` | [mail-addons](https://github.com/Avunu/mail-addons): the Odoo module `mail_cloudflare` (beside the Twilio modules it shares the repository with) | `develop` |
 | `projects/wordpress-cloudflare-email` | [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email): the WordPress plugin, send-only | `main` |

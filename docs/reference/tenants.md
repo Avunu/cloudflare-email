@@ -70,11 +70,11 @@ The error names the row and the problem, for example `duplicate slug "example-co
 
 ### Validating a table in CI
 
-The schemas are also published on their own at `@avunu/cloudflare-email-relay/tenants`, which runs in plain Node, so a deployment repository's CI can check its table with the Worker's own rules without a Workers runtime:
+The schemas are also published on their own at `@avunu/email-relay-worker/tenants`, which runs in plain Node, so a deployment repository's CI can check its table with the Worker's own rules without a Workers runtime:
 
 ```js
 import { readFileSync } from "node:fs";
-import { parseTenantTable } from "@avunu/cloudflare-email-relay/tenants";
+import { parseTenantTable } from "@avunu/email-relay-worker/tenants";
 
 parseTenantTable(JSON.parse(readFileSync("tenants.json", "utf8")));
 ```

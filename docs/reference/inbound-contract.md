@@ -22,7 +22,7 @@ Each delivery attempt is `POST <inboundUrl>` with the stored message as the body
 | `X-Email-Relay-Envelope-From`       | The SMTP envelope sender. Empty for a bounce.                                                   |
 | `X-Email-Relay-Envelope-To`         | The SMTP envelope recipient: the routed address.                                                |
 | `X-Email-Relay-Attempt`             | The 1-based attempt number.                                                                     |
-| `User-Agent`                        | `cloudflare-email-relay/<VERSION>`                                                              |
+| `User-Agent`                        | `email-relay-worker/<VERSION>`                                                              |
 | `CF-Access-Client-Id` and `-Secret` | Only when the tenant's secret carries a Cloudflare Access service token.                        |
 
 The envelope values are percent-encoded when they are not printable ASCII, so an address with non-ASCII characters arrives legible instead of failing the request.

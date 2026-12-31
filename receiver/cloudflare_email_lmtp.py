@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cloudflare-email-lmtp: deliver the Cloudflare email relay's pushes to a mail server over LMTP.
 
-The relay (Avunu/cloudflare-email-relay) receives a domain's mail through Cloudflare Email Routing,
+The relay (Avunu/email-relay-worker) receives a domain's mail through Cloudflare Email Routing,
 stores each message, and POSTs it to the tenant's inbound URL as a signed request (the inbound
 contract: docs/reference/inbound-contract.md). This service is such an inbound URL for a mail server
 of your own, Stalwart, Dovecot, Postfix or anything else that speaks LMTP. It needs no inbound port:
