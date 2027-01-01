@@ -1,9 +1,9 @@
 ---
 title: Ops API reference
 description: Every route of the Cloudflare Email relay's ops API, the fields of a queue row, the four message states and the log events the Worker writes.
-order: 3
+order: 4
 tags: [ops, api, reference, logs]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 The relay's `fetch()` handler is a small JSON API for operators and scripts: list tenants and their queues, read a stored message, requeue what failed, and delete what should not be delivered. It is not meant for browsers, so there are no cookies, no CORS and no content negotiation.
@@ -108,6 +108,12 @@ The Worker writes one JSON line per event, so Workers Logs can filter on the `ev
 | `email_store_failed`                   | error               | R2 or the queue failed. The error is rethrown, so Cloudflare answers the sending server with a temporary failure and it retries.                                                                                                    |
 | `delivery_result`                      | info, warn or error | One attempt's outcome: `outcome` (`delivered`, `retry`, `rejected` or `dead`), `status`, `attempts`, `nextAttemptAt`, `remoteRef` and `error`. `applied` is false when an operator changed the row while the attempt was in flight. |
 | `delivery_error`                       | error               | An attempt threw before it could be settled.                                                                                                                                                                                        |
+| `email_sent`                           | info                | A tenant's outbound message was accepted by Email Sending.                                                                                                                                                                          |
+| `send_duplicate`                       | info                | A send request repeated an ID that was already sent. The first answer was returned and nothing was sent.                                                                                                                            |
+| `send_unauthorized`                    | warn                | A send request for a known tenant had a bad signature: the secrets differ.                                                                                                                                                                           |
+| `send_foreign_sender`                  | warn                | A tenant tried to send from a domain that is not in its `domains`.                                                                                                                                                                  |
+| `send_failed`                          | warn or error       | Email Sending refused the message (warn) or was unavailable (error).                                                                                                                                                                |
+| `send_record_failed`                   | error               | A send's outcome could not be recorded, so a repeat of the same request may not be recognised.                                                                                                                                       |
 | `tenant_config_error`                  | error               | The tenant's secret is missing or malformed. Its rows stay `pending` and no attempt is charged. Logged about once a minute until fixed.                                                                                             |
 | `alarm_failed`                         | error               | A delivery pass failed in one of three phases (`deliver`, `purge` or `rearm`). The queue's alarm is re-armed a minute later.                                                                                                        |
 | `inbox_requeued`, `inbox_requeued_all` | info                | An operator requeued one row, or every row in a state (with the `count`).                                                                                                                                                           |

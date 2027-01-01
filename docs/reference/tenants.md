@@ -3,7 +3,7 @@ title: Tenants and secrets
 description: The tenant table and the per-tenant Worker secret of the Cloudflare Email relay, with every field, default, limit and routing rule.
 order: 1
 tags: [tenants, configuration, reference]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 A **tenant** is one ERP instance: an Odoo database or a Frappe site. Each tenant has two halves that live in different places on purpose.
@@ -13,7 +13,7 @@ A **tenant** is one ERP instance: an Odoo database or a Frappe site. Each tenant
 | Public | Slug, platform, the domains routed to the tenant, and its retry and retention settings     | A row of `tenants.json`, committed and bundled into the Worker |
 | Secret | The inbound URL (which embeds the ERP's key), the HMAC secret and an optional Access token | One Worker secret named `TENANT_<SLUG>`                        |
 
-Keeping them apart means a reviewer can read the committed table without seeing a capability, and rotating one tenant's secret never touches another tenant or needs a redeploy. The domain of the envelope recipient is the routing key.
+Keeping them apart means a reviewer can read the committed table without seeing a capability, and rotating one tenant's secret never touches another tenant or needs a redeploy. The domain of the envelope recipient is the routing key. The same list decides which domains the tenant may [send from](outbound-contract.md).
 
 ## The tenant table
 
@@ -40,8 +40,8 @@ Only `slug`, `platform` and `domains` are required. The comments are for this pa
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `slug`                   | Lowercase letters, digits and hyphens, 1 to 63 characters, starting with a letter or digit. It names the queue, the R2 prefix and the secret, so it is immutable once mail has flowed.                     |
 | `platform`               | `odoo`, `frappe` or `lmtp` (a [mail server](../adapters/mail-servers.md) behind cloudflare-email-lmtp). It is recorded for operators and shown by the ops API; the delivery contract is identical for all. |
-| `domains`                | At least one recipient domain routed to this tenant. See "Domains" below.                                                                                                                                  |
-| `enabled`                | Default `true`. When `false`, mail for the tenant's domains is rejected at intake with "Recipient domain is disabled on this relay". The tenant's queue stays reachable.                                   |
+| `domains`                | At least one domain this tenant receives for and may send from. See "Domains" below.                                                                                                                                  |
+| `enabled`                | Default `true`. When `false`, mail for the tenant's domains is rejected at intake with "Recipient domain is disabled on this relay". Its outbound mail is refused too. The tenant's queue stays reachable.                                   |
 | `note`                   | Free text up to 200 characters, for operators (a ticket number, say). The code never reads it.                                                                                                             |
 | `retentionDays`          | Default 30, from 0 to 3650. Days a delivered message stays in R2 before it and its row are purged. `0` purges it as soon as the ERP accepts it.                                                            |
 | `maxAttempts`            | Default 32, from 1 to 10,000. Attempts before a message is marked `dead`. 32 is about seven days on the default schedule.                                                                                  |
@@ -57,6 +57,8 @@ A domain is a lowercase hostname with at least one dot. Internationalized names 
 - **Wildcard**, such as `*.example.com`, matches every subdomain and **never the bare domain**. List `example.com` separately when you want both.
 
 The relay lowercases the envelope recipient's domain, drops a trailing dot and converts internationalized names before it looks the domain up. It tries an exact match first, then the most specific wildcard (`*.mail.example.com` wins over `*.example.com`). A recipient that matches nothing is rejected at SMTP time with "Recipient domain is not served by this relay".
+
+The sender's domain of outbound mail is matched by the same rules. A domain the tenant sends from but receives nothing on belongs in the list too; without an Email Routing rule, no mail for it reaches the relay.
 
 ### Rules for the whole table
 
@@ -99,7 +101,7 @@ The value is a JSON string:
 | Field                | Required | Meaning                                                                                                                                                  |
 | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `inboundUrl`         | yes      | The ERP's inbound webhook URL, key included. It must be an `http` or `https` URL; use `https` outside local development. It is never logged.             |
-| `secret`             | yes      | The HMAC-SHA256 key behind `X-Email-Relay-Signature`, at least 16 characters.                                                                            |
+| `secret`             | yes      | The HMAC-SHA256 key behind `X-Email-Relay-Signature` in both directions, at least 16 characters.                                                                            |
 | `accessClientId`     | no       | A Cloudflare Access service token's client ID, sent as `CF-Access-Client-Id`.                                                                            |
 | `accessClientSecret` | no       | The matching client secret, sent as `CF-Access-Client-Secret`. Set both Access fields or neither: half a token would make every delivery fail at Access. |
 
@@ -122,7 +124,7 @@ The relay reads the secret on every delivery pass and caches nothing about a fai
 
 ### Rotating a secret
 
-The ERPs rotate the secret without changing the URL: _Regenerate Secret_ in Odoo and _Regenerate Webhook Secret_ in Frappe. Until the relay has the new value, deliveries are signed with the old one and the ERP answers 401, which parks the rows as `rejected`. Update `TENANT_<SLUG>`, then requeue the parked rows in bulk with `POST /tenants/<SLUG>/inbox/retry?status=rejected` (see the [Ops API reference](ops-api.md)).
+The ERPs rotate the secret without changing the URL: _Regenerate Secret_ in Odoo and _Regenerate Webhook Secret_ in Frappe. Until the relay has the new value, deliveries are signed with the old one and the ERP answers 401, which parks the rows as `rejected`. Mail the ERP sends through the relay is refused with a 401 in the same period. Update `TENANT_<SLUG>`, then requeue the parked rows in bulk with `POST /tenants/<SLUG>/inbox/retry?status=rejected` (see the [Ops API reference](ops-api.md)).
 
 > [!WARNING]
 > The secret and the webhook URL are credentials. Keep them out of the repository, tickets and chat. The committed table never holds a capability, which is why the secret half exists.
@@ -131,3 +133,4 @@ The ERPs rotate the secret without changing the URL: _Regenerate Secret_ in Odoo
 
 - [Deploying the relay](../deploying-the-relay.md): where the table and the secrets fit in a deployment.
 - [Inbound contract](inbound-contract.md): what the relay sends to `inboundUrl` and how it signs it.
+- [Outbound contract](outbound-contract.md): how the ERP sends through the relay with the same secret.

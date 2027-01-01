@@ -3,7 +3,7 @@ title: Troubleshooting
 description: Symptom-first checks for Cloudflare Email that is not sent, not received, delayed, rejected by signature or blocked by limits, on Odoo, Frappe and WordPress.
 order: 3
 tags: [troubleshooting, dmarc, logs]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 Use this page when mail that should flow through Cloudflare does not: a message is not sent, a message never shows up in the ERP, mail arrives late, or a delivery is refused. It starts from the symptom and points at the exact setting or log line to check. Each check maps to a message or setting that exists in the Avunu code; where something has not been verified, the text says so. For the design, see [How the suite works](how-it-works.md).
@@ -12,7 +12,7 @@ Use this page when mail that should flow through Cloudflare does not: a message 
 
 Outbound and inbound mail take different paths, so first decide which one is broken.
 
-- **Outbound** goes straight from the platform to the Cloudflare Email Sending API. The Odoo module, the Frappe app and the WordPress plugin each make that call themselves. The relay is not involved.
+- **Outbound** goes from the platform to Cloudflare Email Sending, in one of two ways. An Odoo or Frappe system with a **Relay Send URL** posts to the relay, which sends at once and answers with the outcome. Without one, and always on WordPress, the platform calls the Cloudflare API itself with a token.
 - **Inbound** goes from Cloudflare Email Routing to the relay Worker. The Worker stores the message in R2, queues it, and pushes it as a signed HTTPS request to the ERP. The ERP answers with a status code, and that code decides whether the relay retries.
 
 ## Start here
@@ -21,6 +21,7 @@ Outbound and inbound mail take different paths, so first decide which one is bro
 | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Nothing leaves WordPress, no error                   | Plugin constants missing, so it does nothing          | [Nothing is sent](#nothing-is-sent)                                                 |
 | Send fails with a token error or 401/403             | Wrong or inactive API token                           | [Token and credential errors](#token-and-credential-errors)                         |
+| Send fails with "The email relay refused ..."        | The relay or its secret                               | [Sending through the relay](#sending-through-the-relay)                             |
 | Cloudflare refuses the sender                        | The From domain is not onboarded for Email Sending    | [Sender domain refused](#sender-domain-refused)                                     |
 | Send fails with a size, recipient or header message  | A Cloudflare limit                                    | [Limits](#limits)                                                                   |
 | The sender gets an immediate bounce when mailing you | The relay rejected the recipient                      | [The sender is bounced at once](#the-sender-is-bounced-at-once)                     |
@@ -77,6 +78,23 @@ The token needs the **Email Sending: Edit** permission on the account whose ID y
 
 On Odoo, saving the server also validates its fields. The messages `The Cloudflare Account ID is required for the outgoing mail server`, `The Cloudflare API Token is required for the outgoing mail server` and `needs a FROM Filtering set to a domain onboarded for Cloudflare Email Sending` each point at the one field to fix.
 
+### Sending through the relay
+
+An ERP with a **Relay Send URL** reports the relay's answer as `The email relay refused the connection: ...` when you test the connection, or `The email relay refused the message: ...` when it sends.
+
+| Answer                          | Cause and fix                                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HTTP 401 (E_UNAUTHORIZED ...)` | The slug in the URL is not a tenant, the secrets differ, `TENANT_<SLUG>` is missing or malformed, or the clocks are more than 300 seconds apart. The relay logs `send_unauthorized` when the secrets differ and `tenant_config_error` when its own secret is unusable; for an unknown tenant or a wrong clock it logs nothing. |
+| `HTTP 403 (E_SENDING_DISABLED ...)` | The Worker has no `send_email` binding named `EMAIL`. Add it and redeploy.                                                                                                                                     |
+| `HTTP 403 (E_TENANT_DISABLED ...)` | The tenant has `"enabled": false`.                                                                                                                                                                              |
+| `HTTP 422 (E_SENDER_NOT_ALLOWED ...)` | The From domain is not in the tenant's `domains`. Add it and redeploy, or correct the sender.                                                                                                                |
+| `HTTP 422` with another `E_` code | Cloudflare refused the message. See [Sender domain refused](#sender-domain-refused) and [Limits](#limits).                                                                                                       |
+| `HTTP 404`                      | The URL is not a relay's, or the relay is older than this feature.                                                                                                                                                 |
+| `HTTP 302`                      | A login page such as Cloudflare Access is in front of the relay. Exempt `/send/*` from it.                                                                                                                         |
+| `Could not reach the email relay: ...` | A network error before any answer.                                                                                                                                                                          |
+
+To check the relay and the secret without the ERP, use the script in the [Outbound contract](reference/outbound-contract.md#testing-a-relay-without-an-erp).
+
 ### Sender domain refused
 
 Cloudflare only sends from domains that are onboarded for Email Sending on the account. If the From domain is not onboarded, Cloudflare refuses the message, and the platform shows Cloudflare's own error text in the form `HTTP <status> (<code>: <message>)`. Cloudflare's error codes are not catalogued here, so read the text it returns.
@@ -119,7 +137,7 @@ add_filter('cloudflare_email_payload', function (array $payload) {
 
 The Odoo and Frappe clients try a send up to 3 times. They retry network errors and 5xx answers after 1 second, then 2 seconds, and 429 answers after the `Retry-After` value, capped at 10 seconds. Any other 4xx is not retried. When attempts run out you see `Giving up after 3 attempts: ...`.
 
-If Cloudflare reports synchronous bounces or suppressed recipients and nobody could be reached, the send fails with `No recipient could be reached (permanently bounced: [...]; suppressed: [...])`. If only some recipients failed, the send counts as a success and the client logs a warning.
+If Cloudflare reports synchronous bounces or suppressed recipients and nobody could be reached, the send fails with `No recipient could be reached (permanently bounced: [...]; suppressed: [...])`. If only some recipients failed, the send counts as a success and the client logs a warning. Through the relay there is no report per recipient: a suppressed recipient is refused with `E_RECIPIENT_SUPPRESSED`, or is dropped without notice when Cloudflare is set to drop suppressed recipients.
 
 > [!NOTE]
 > Asynchronous bounces never reach Odoo or Frappe. The return path belongs to Cloudflare, and bounces go to its own bounce subdomain. A message can be accepted and still not arrive, with no error in the ERP.
@@ -274,7 +292,7 @@ On WordPress you can also resend a message from its log entry. The log keeps ent
 ## Checklist when you are stuck
 
 1. Decide whether the problem is outbound or inbound.
-2. Outbound: read the failure on the platform, then run the token test.
+2. Outbound: read the failure on the platform, then run its connection test.
 3. Inbound: check Workers Logs for `email_unrouted`, `email_tenant_disabled` or `email_rejected`.
 4. Ask the ops API where the row stands: `pending`, `rejected` or `dead`.
 5. Match `lastStatus` and `lastError` to the tables above, fix the cause, then requeue.

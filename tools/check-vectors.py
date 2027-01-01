@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check the inbound contract's shared test vectors.
+"""Check the shared test vectors of the inbound and outbound contracts.
 
-1. Each vector in spec/inbound-contract.json is recomputed: HMAC-SHA256(secret, "<timestamp>." + body),
-   hex, with the "v1=" prefix.
-2. Each project that signs or verifies a delivery must still pin every vector's digest somewhere in
+1. Each vector is recomputed, as hex HMAC-SHA256 with the "v1=" prefix, over
+   "<timestamp>." + body (spec/inbound-contract.json) or
+   "send.<timestamp>.<id>." + body (spec/outbound-contract.json).
+2. Each project that signs or verifies a request must still pin every vector's digest somewhere in
    its tests (the files under the paths listed in PROJECTS). A project whose submodule is not checked
    out fails the check rather than being skipped.
 
@@ -18,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The projects that implement the contract, and where each one's tests live.
+# The projects that implement both contracts, and where each one's tests live.
 PROJECTS = {
     "email-relay-worker": ["test"],
     "cloudflare_email_delivery": ["cloudflare_email_delivery/tests"],
@@ -26,20 +27,29 @@ PROJECTS = {
 }
 
 
-def sign(secret: str, timestamp: str, body: str) -> str:
-    digest = hmac.new(secret.encode(), f"{timestamp}.".encode() + body.encode(), hashlib.sha256)
+# What each contract signs in front of the body.
+PREFIXES = {
+    "inbound-contract.json": "{timestamp}.",
+    "outbound-contract.json": "send.{timestamp}.{id}.",
+}
+
+
+def sign(prefix: str, vector: dict[str, str]) -> str:
+    payload = prefix.format_map(vector) + vector["body"]
+    digest = hmac.new(vector["secret"].encode(), payload.encode(), hashlib.sha256)
     return f"v1={digest.hexdigest()}"
 
 
 def main() -> int:
-    spec = json.loads((ROOT / "spec" / "inbound-contract.json").read_text())
     errors = []
     digests = []
-    for vector in spec["signature"]:
-        got = sign(vector["secret"], vector["timestamp"], vector["body"])
-        if got != vector["signature"]:
-            errors.append(f"spec: vector {vector['name']!r} recomputes to {got}, not {vector['signature']}")
-        digests.append((vector["name"], vector["signature"].removeprefix("v1=")))
+    for file_name, prefix in PREFIXES.items():
+        spec = json.loads((ROOT / "spec" / file_name).read_text())
+        for vector in spec["signature"]:
+            got = sign(prefix, vector)
+            if got != vector["signature"]:
+                errors.append(f"{file_name}: vector {vector['name']!r} recomputes to {got}, not {vector['signature']}")
+            digests.append((vector["name"], vector["signature"].removeprefix("v1=")))
 
     for project, paths in PROJECTS.items():
         base = ROOT / "projects" / project

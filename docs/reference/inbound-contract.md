@@ -3,7 +3,7 @@ title: Inbound contract
 description: The signed HTTPS request the Cloudflare Email relay sends to an ERP for each message, the headers it carries, how to verify it and the answers the relay understands.
 order: 2
 tags: [webhook, hmac, reference]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 This page specifies what the relay sends to a tenant's `inboundUrl` and how the receiver should answer. The Odoo and Frappe adapters already implement it. Read it when you debug a delivery, test an adapter in isolation or write a receiver for another system.
@@ -147,5 +147,6 @@ Replace `support@example.com` with an address on the tenant's own domain, or the
 ## Related
 
 - [Odoo](../adapters/odoo.md) and [Frappe and ERPNext](../adapters/frappe-erpnext.md): the two receivers and the answers each one gives.
+- [Outbound contract](outbound-contract.md): sending through the relay, signed with the same secret.
 - [Troubleshooting](../troubleshooting.md): what each rejected status means on each platform.
 - [Tenants and secrets](tenants.md): where `inboundUrl` and `secret` are configured.
