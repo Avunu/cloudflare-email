@@ -6,9 +6,11 @@ tags: [sending, hmac, reference]
 updated: 2026-12-31
 ---
 
-This page specifies how a system sends mail through the relay. The Odoo and Frappe adapters already implement it. Read it when you debug a refused send, test a relay without an ERP or write a sender for another system.
+This page specifies how a system sends mail through the relay. The Odoo, Frappe and WordPress adapters already implement it. Read it when you debug a refused send, test a relay without an ERP or write a sender for another system.
 
 A tenant sends with the same `secret` the relay signs its deliveries with, so one secret covers both directions and the system holds no Cloudflare API token.
+
+Addresses may be objects (`{"address": "...", "name": "..."}`) or strings. A recipient may also be written as `Name <address>`; the sender may not.
 
 ## The request
 
@@ -20,9 +22,9 @@ A tenant sends with the same `secret` the relay signs its deliveries with, so on
 | `X-Email-Relay-Timestamp` | Unix seconds, within 300 seconds of the relay's clock. Take it afresh for every attempt.                              |
 | `X-Email-Relay-Signature` | `v1=` followed by the hex HMAC-SHA256 of `"send.<timestamp>.<id>." + body`, keyed with the tenant secret.             |
 
-The sender's domain must be one of the tenant's [`domains`](tenants.md#domains), matched by the same rule as inbound mail. On a shared relay, this is what stops one tenant from sending as another.
+The sender's domain must be one of the tenant's [`domains`](tenants.md#domains), matched by the same rule as inbound mail, or one of its [`sendDomains`](tenants.md#domains-it-only-sends-from). On a shared relay, this is what stops one tenant from sending as another.
 
-`POST /send/<SLUG>/verify`, signed the same way over an empty body, checks the secret and the relay's sending binding without sending anything. The connection tests in Odoo and Frappe use it.
+`POST /send/<SLUG>/verify`, signed the same way over an empty body, checks the secret and the relay's sending binding without sending anything. The connection tests in the adapters use it.
 
 ## Signing
 
@@ -67,7 +69,7 @@ The Workers binding reports no outcome per recipient, so a success lists every r
 
 A sender that loses the connection cannot know whether its message went out. Repeat the request with the same `X-Email-Relay-Id`, a fresh timestamp and a new signature. The relay remembers an ID for an hour: a message already sent returns the first answer and is not sent again, and a failed one is tried again.
 
-The relay does not queue outbound mail. If sending fails, the ERP's own mail queue holds the message and decides when to try again.
+The relay does not queue outbound mail. If sending fails, the ERP's own mail queue holds the message and decides when to try again. WordPress has no such queue: a failed message stays in the plugin's log, where it can be resent.
 
 ## Testing a relay without an ERP
 
@@ -108,4 +110,4 @@ A 200 lists the tenant's domains. It does not prove that they are onboarded for 
 
 - [Inbound contract](inbound-contract.md): the other direction, signed with the same secret.
 - [Tenants and secrets](tenants.md): where the secret and the domains are configured.
-- [Troubleshooting](../troubleshooting.md#sending-through-the-relay): what each refusal means in Odoo and Frappe.
+- [Troubleshooting](../troubleshooting.md#sending-through-the-relay): what each refusal means.

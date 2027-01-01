@@ -23,13 +23,13 @@ The suite replaces both directions with APIs and signed web requests.
 
 Both directions of an ERP's mail can pass through one relay Worker and share one secret.
 
-- **Outbound:** Odoo and Frappe post each message to the relay, signed with the tenant's secret, and the relay hands it to [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/). They can also call the Email Sending REST API directly with an API token, which is what WordPress always does.
+- **Outbound:** Odoo, Frappe and WordPress post each message to the relay, signed with the tenant's secret, and the relay hands it to [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/). They can also call the Email Sending REST API directly with an API token.
 - **Inbound:** Cloudflare Email Routing hands each message to the relay, a multi-tenant Worker. The relay stores the message in R2 first, then pushes it to the right ERP as an HMAC-signed HTTPS request. A Durable Object per tenant keeps retrying until the ERP accepts the message.
 
 ```text
 OUTBOUND
 
-  Odoo / Frappe                          WordPress (or an ERP without a relay)
+  Odoo / Frappe / WordPress              any of them, without a relay
         |                                      |
         |  HTTPS POST  /send/<tenant>          |  HTTPS POST  Email Sending REST API
         |  (signed with the tenant secret)     |  (Bearer API token)
@@ -70,15 +70,15 @@ INBOUND
 
 ## Outbound: through the relay or straight to the API
 
-An ERP that has a **Relay Send URL** posts each message to `/send/<tenant>` on the relay, signed with the secret it already shares with the relay for receiving. The relay sends it through its own Workers binding, so neither the ERP nor the relay holds a Cloudflare API token. Each tenant can only send from its own domains, and a request repeated after a lost answer is sent once. The request is specified in the [Outbound contract](reference/outbound-contract.md).
+A system that has the relay's send URL posts each message to `/send/<tenant>` on the relay, signed with the secret it shares with the relay, which for an ERP is the one it already receives with. The relay sends it through its own Workers binding, so neither the system nor the relay holds a Cloudflare API token. Each tenant can only send from the domains the relay's table gives it, and a request repeated after a lost answer is sent once. The request is specified in the [Outbound contract](reference/outbound-contract.md).
 
-The relay does not store or queue outbound mail: it answers each request with the outcome, and the ERP's own mail queue holds whatever could not be sent.
+The relay does not store or queue outbound mail: it answers each request with the outcome, and the ERP's own mail queue, or the WordPress plugin's log, holds whatever could not be sent.
 
 Without a relay, a system sends with a `POST` to `/accounts/<ACCOUNT_ID>/email/sending/send` on `api.cloudflare.com`, authenticated with an API token that has the **Email Sending: Edit** permission. What each platform does:
 
 - **Odoo 18** ([Odoo guide](adapters/odoo.md)): an outgoing mail server with the authentication type _Cloudflare Email Sending_ holds the relay's send URL, or an account ID and token, instead of a host and password. Odoo's own `mail.mail` queue, failure handling and `From` rewriting are unchanged; only the connection step is replaced.
 - **Frappe 16 and ERPNext** ([Frappe guide](adapters/frappe-erpnext.md)): an Email Domain with **Send via Cloudflare** ticked holds the relay's send URL, or an account ID and token. Each Email Queue entry sent from an account on that domain becomes one request per recipient. Accounts on other domains keep using SMTP or Frappe Mail.
-- **WordPress** ([WordPress guide](adapters/wordpress.md)): the plugin hooks `wp_mail()` and always calls the API itself, with credentials set as constants in `wp-config.php`. It keeps a searchable log of every send and has no inbound half.
+- **WordPress** ([WordPress guide](adapters/wordpress.md)): the plugin hooks `wp_mail()` and sends through the relay or the API, with credentials set as constants in `wp-config.php`. It keeps a searchable log of every send and has no inbound half.
 
 Because Cloudflare owns the sending infrastructure, the domain's SPF, DKIM and DMARC records are managed where you onboard the domain, not inside each application.
 
@@ -157,7 +157,7 @@ Rejected and dead messages are not discarded. An operator can list them, read th
 
 ## What you gain
 
-- **No mailbox credentials in the ERP.** One signing secret per tenant covers sending and receiving, plus an unguessable URL for receiving. No ERP that sends through the relay holds a Cloudflare API token.
+- **No mailbox credentials in the ERP.** One signing secret per tenant covers sending and receiving, plus an unguessable URL for receiving. No system that sends through the relay holds a Cloudflare API token.
 - **No polling.** Mail arrives as a push the moment the ERP can accept it.
 - **A queue you can inspect.** Every inbound message has a row with its status, attempt count, last HTTP status and the ERP's reference to the record it created.
 - **Tenant isolation.** One client's outage or bad secret cannot block another client's mail, and no client can send as another.

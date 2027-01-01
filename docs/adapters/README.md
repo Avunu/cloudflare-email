@@ -8,7 +8,7 @@ updated: 2026-12-31
 
 An adapter is the part of the suite that lives inside your business system. It does two jobs, and only the first one is mandatory:
 
-- **Send.** It replaces the system's SMTP connection with signed requests to the [relay](../deploying-the-relay.md), using the secret it also receives with, or with calls to the Cloudflare Email Sending API, using an account ID and an API token. WordPress always uses the API.
+- **Send.** It replaces the system's SMTP connection with signed requests to the [relay](../deploying-the-relay.md), using the secret it also receives with, or with calls to the Cloudflare Email Sending API, using an account ID and an API token.
 - **Receive.** It exposes a signed webhook that the [relay](../deploying-the-relay.md) posts incoming mail to, and feeds each message into the system's own inbound mail path.
 
 Each adapter is its own open-source project with its own repository, releases, issue tracker and documentation. The guides in this section cover connecting each one to the relay; the adapter's own documentation is the authority for installing and configuring it.
@@ -22,7 +22,7 @@ Each adapter is its own open-source project with its own repository, releases, i
 
 ## Connecting a system, end to end
 
-The steps are the same for Odoo and Frappe:
+The steps are the same for Odoo and Frappe. WordPress only sends: after onboarding its domain, follow [Send through the relay](wordpress.md#send-through-the-relay).
 
 1. **Cloudflare.** Onboard every sending domain for Email Sending, in the relay's account. Cloudflare adds the bounce, SPF, DKIM and DMARC records when you onboard a domain, so deliverability is managed in one place.
 2. **Adapter, receiving.** Create the incoming side. The adapter generates a **webhook URL**, which carries a per-server key, and a **webhook secret**.
@@ -34,7 +34,7 @@ The steps are the same for Odoo and Frappe:
 
 ### Sending without the relay
 
-WordPress, and an Odoo or Frappe system that has no relay or keeps its own credentials, calls Cloudflare's API itself. After onboarding the domain, create an API token with the **Email Sending: Edit** permission and put it into the adapter with the Cloudflare account ID: the outgoing mail server in Odoo, the Email Domain in Frappe, or two constants in `wp-config.php` for WordPress.
+A system that has no relay, or keeps its own credentials, calls Cloudflare's API itself. After onboarding the domain, create an API token with the **Email Sending: Edit** permission and put it into the adapter with the Cloudflare account ID: the outgoing mail server in Odoo, the Email Domain in Frappe, or two constants in `wp-config.php` for WordPress.
 
 ### Moving an ERP from an API token to the relay
 

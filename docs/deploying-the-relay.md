@@ -171,8 +171,8 @@ Skip this section for a relay that only receives.
    npx wrangler email sending enable example.com
    ```
 
-2. Make sure each of those domains is in its tenant's `domains`. A message from any other domain is refused.
-3. Give the ERP its send URL, `https://<RELAY_HOST>/send/<SLUG>`. It goes in the **Relay Send URL** field of the [Odoo](adapters/odoo.md) outgoing mail server or the [Frappe](adapters/frappe-erpnext.md) Email Domain. The secret is the one already in `TENANT_<SLUG>`; no API token is needed.
+2. Make sure each of those domains is in its tenant's `domains`, or in its `sendDomains` if it receives nothing there. A message from any other domain is refused.
+3. Give the ERP its send URL, `https://<RELAY_HOST>/send/<SLUG>`. It goes in the **Relay Send URL** field of the [Odoo](adapters/odoo.md) outgoing mail server or the [Frappe](adapters/frappe-erpnext.md) Email Domain. The secret is the one already in `TENANT_<SLUG>`; no API token is needed. A [WordPress site](adapters/wordpress.md#send-through-the-relay) is a tenant of its own that only sends.
 4. Run the ERP's connection test, then send a real message. The Worker logs `email_sent`.
 
 ## Check the ops API

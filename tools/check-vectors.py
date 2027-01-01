@@ -4,9 +4,9 @@
 1. Each vector is recomputed, as hex HMAC-SHA256 with the "v1=" prefix, over
    "<timestamp>." + body (spec/inbound-contract.json) or
    "send.<timestamp>.<id>." + body (spec/outbound-contract.json).
-2. Each project that signs or verifies a request must still pin every vector's digest somewhere in
-   its tests (the files under the paths listed in PROJECTS). A project whose submodule is not checked
-   out fails the check rather than being skipped.
+2. Each project that signs or verifies a request must still pin the digest of every vector of its
+   contracts somewhere in its tests (the files under the paths listed in PROJECTS). A project whose
+   submodule is not checked out fails the check rather than being skipped.
 
 Standard library only. Run from the repository root: python3 tools/check-vectors.py
 """
@@ -19,18 +19,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# The projects that implement both contracts, and where each one's tests live.
-PROJECTS = {
-    "email-relay-worker": ["test"],
-    "cloudflare_email_delivery": ["cloudflare_email_delivery/tests"],
-    "mail-addons": ["mail_cloudflare/tests"],
-}
-
-
 # What each contract signs in front of the body.
 PREFIXES = {
     "inbound-contract.json": "{timestamp}.",
     "outbound-contract.json": "send.{timestamp}.{id}.",
+}
+
+# The projects that implement a contract: where each one's tests live, and which contracts.
+BOTH = tuple(PREFIXES)
+PROJECTS = {
+    "email-relay-worker": (["test"], BOTH),
+    "cloudflare_email_delivery": (["cloudflare_email_delivery/tests"], BOTH),
+    "mail-addons": (["mail_cloudflare/tests"], BOTH),
+    "wordpress-cloudflare-email": (["tests/playground"], ("outbound-contract.json",)),
 }
 
 
@@ -49,9 +50,9 @@ def main() -> int:
             got = sign(prefix, vector)
             if got != vector["signature"]:
                 errors.append(f"{file_name}: vector {vector['name']!r} recomputes to {got}, not {vector['signature']}")
-            digests.append((vector["name"], vector["signature"].removeprefix("v1=")))
+            digests.append((file_name, vector["name"], vector["signature"].removeprefix("v1=")))
 
-    for project, paths in PROJECTS.items():
+    for project, (paths, contracts) in PROJECTS.items():
         base = ROOT / "projects" / project
         if not base.is_dir() or not any(base.iterdir()):
             errors.append(f"{project}: submodule not checked out (git submodule update --init)")
@@ -59,10 +60,12 @@ def main() -> int:
         texts = []
         for rel in paths:
             for file in sorted((base / rel).rglob("*")):
-                if file.is_file() and file.suffix in {".py", ".ts", ".js", ".php", ".json"}:
+                if file.is_file() and file.suffix in {".py", ".ts", ".js", ".mjs", ".php", ".json"}:
                     texts.append(file.read_text(errors="replace"))
         joined = "\n".join(texts)
-        for name, digest in digests:
+        for file_name, name, digest in digests:
+            if file_name not in contracts:
+                continue
             if digest not in joined:
                 errors.append(f"{project}: no test under {', '.join(paths)} pins vector {name!r} ({digest[:12]}...)")
             else:

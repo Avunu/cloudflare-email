@@ -2,7 +2,7 @@
 
 **Documentation:** [docs.avunu.net/cloudflare-email/](https://docs.avunu.net/cloudflare-email/)
 
-Business email without SMTP credentials or IMAP polling, for Frappe and ERPNext, Odoo and WordPress, built on Cloudflare. Incoming mail goes through Cloudflare Email Routing to a relay Worker, which stores every message in R2 before it delivers it to the system that owns the recipient's domain as a signed HTTPS request. Odoo and Frappe send through the same Worker with the same secret; WordPress calls the Cloudflare Email Sending API.
+Business email without SMTP credentials or IMAP polling, for Frappe and ERPNext, Odoo and WordPress, built on Cloudflare. Incoming mail goes through Cloudflare Email Routing to a relay Worker, which stores every message in R2 before it delivers it to the system that owns the recipient's domain as a signed HTTPS request. Odoo and Frappe send through the same Worker with the same secret, and WordPress can send through it too; each can also call the Cloudflare Email Sending API itself.
 
 This repository is the suite's home. It holds:
 

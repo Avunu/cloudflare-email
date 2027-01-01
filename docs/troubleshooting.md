@@ -12,7 +12,7 @@ Use this page when mail that should flow through Cloudflare does not: a message 
 
 Outbound and inbound mail take different paths, so first decide which one is broken.
 
-- **Outbound** goes from the platform to Cloudflare Email Sending, in one of two ways. An Odoo or Frappe system with a **Relay Send URL** posts to the relay, which sends at once and answers with the outcome. Without one, and always on WordPress, the platform calls the Cloudflare API itself with a token.
+- **Outbound** goes from the platform to Cloudflare Email Sending, in one of two ways. A system with the relay's send URL posts to the relay, which sends at once and answers with the outcome. Without one, the platform calls the Cloudflare API itself with a token.
 - **Inbound** goes from Cloudflare Email Routing to the relay Worker. The Worker stores the message in R2, queues it, and pushes it as a signed HTTPS request to the ERP. The ERP answers with a status code, and that code decides whether the relay retries.
 
 ## Start here
@@ -36,7 +36,7 @@ Outbound and inbound mail take different paths, so first decide which one is bro
 
 Check the platform first.
 
-- **WordPress.** If `CLOUDFLARE_EMAIL_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` are not both defined in `wp-config.php`, the plugin does not intercept mail and WordPress uses its normal transport. In production, wp-admin shows a "not configured" notice. Outside production (`WP_ENVIRONMENT_TYPE` other than `production`) it stays silent on purpose.
+- **WordPress.** If neither `CLOUDFLARE_EMAIL_RELAY_URL` and `CLOUDFLARE_EMAIL_RELAY_SECRET` nor `CLOUDFLARE_EMAIL_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` are both defined in `wp-config.php`, the plugin does not intercept mail and WordPress uses its normal transport. In production, wp-admin shows a "not configured" notice. Outside production (`WP_ENVIRONMENT_TYPE` other than `production`) it stays silent on purpose.
 - **Frappe.** The send hook only uses Cloudflare when the Email Account's Email Domain has **Send via Cloudflare** ticked. Accounts on any other domain fall back to Frappe Mail or SMTP. If you expected Cloudflare, open the Email Domain and confirm the box and the account link.
 - **Odoo.** The outgoing mail server must have **Authenticate with** set to _Cloudflare Email Sending_. Odoo picks the server by its **FROM Filtering**, so a message whose sender does not match is not sent through it.
 
@@ -80,14 +80,14 @@ On Odoo, saving the server also validates its fields. The messages `The Cloudfla
 
 ### Sending through the relay
 
-An ERP with a **Relay Send URL** reports the relay's answer as `The email relay refused the connection: ...` when you test the connection, or `The email relay refused the message: ...` when it sends.
+An ERP with a **Relay Send URL** reports the relay's answer as `The email relay refused the connection: ...` when you test the connection, or `The email relay refused the message: ...` when it sends. WordPress puts `Email relay error` and the status in front of the same answer, in its log and in `wp cloudflare-email verify`.
 
 | Answer                          | Cause and fix                                                                                                                                                                                                      |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `HTTP 401 (E_UNAUTHORIZED ...)` | The slug in the URL is not a tenant, the secrets differ, `TENANT_<SLUG>` is missing or malformed, or the clocks are more than 300 seconds apart. The relay logs `send_unauthorized` when the secrets differ and `tenant_config_error` when its own secret is unusable; for an unknown tenant or a wrong clock it logs nothing. |
 | `HTTP 403 (E_SENDING_DISABLED ...)` | The Worker has no `send_email` binding named `EMAIL`. Add it and redeploy.                                                                                                                                     |
 | `HTTP 403 (E_TENANT_DISABLED ...)` | The tenant has `"enabled": false`.                                                                                                                                                                              |
-| `HTTP 422 (E_SENDER_NOT_ALLOWED ...)` | The From domain is not in the tenant's `domains`. Add it and redeploy, or correct the sender.                                                                                                                |
+| `HTTP 422 (E_SENDER_NOT_ALLOWED ...)` | The From domain is in neither the tenant's `domains` nor its `sendDomains`. Add it and redeploy, or correct the sender.                                                                                                                |
 | `HTTP 422` with another `E_` code | Cloudflare refused the message. See [Sender domain refused](#sender-domain-refused) and [Limits](#limits).                                                                                                       |
 | `HTTP 404`                      | The URL is not a relay's, or the relay is older than this feature.                                                                                                                                                 |
 | `HTTP 302`                      | A login page such as Cloudflare Access is in front of the relay. Exempt `/send/*` from it.                                                                                                                         |

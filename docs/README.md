@@ -7,7 +7,7 @@ tags: [email, cloudflare, workers]
 updated: 2026-12-31
 ---
 
-Cloudflare Email is a set of four open-source projects that give business systems email without SMTP credentials or IMAP polling. Incoming mail goes through Cloudflare Email Routing to a relay Worker, which stores every message in R2 before it delivers it to the Odoo or Frappe system that owns the recipient's domain as a signed HTTPS request. Those systems send through the same Worker, authenticated with the same secret, or call the Cloudflare Email Sending API themselves, as WordPress does. An outage on your side delays a message instead of losing it.
+Cloudflare Email is a set of four open-source projects that give business systems email without SMTP credentials or IMAP polling. Incoming mail goes through Cloudflare Email Routing to a relay Worker, which stores every message in R2 before it delivers it to the Odoo or Frappe system that owns the recipient's domain as a signed HTTPS request. Those systems send through the same Worker, authenticated with the same secret, and WordPress can send through it too. Without the relay, each of them can call the Cloudflare Email Sending API itself. An outage on your side delays a message instead of losing it.
 
 This site documents the whole suite. Its source is the [cloudflare-email](https://github.com/Avunu/cloudflare-email) repository, which also holds the shared test vectors of the [inbound](reference/inbound-contract.md) and [outbound](reference/outbound-contract.md) contracts and links each project in as a Git submodule. Each project keeps its own repository, releases and issue tracker; the [adapter guides](adapters/README.md) cover connecting each one to the relay.
 
@@ -18,7 +18,7 @@ This site documents the whole suite. Its source is the [cloudflare-email](https:
 | [email-relay-worker](https://github.com/Avunu/email-relay-worker)         | The Worker: stores each incoming message in R2, delivers it to the right system with signed retries, and sends for the same systems. See [Deploying the relay](deploying-the-relay.md). |
 | [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery)   | The Frappe and ERPNext adapter: sends through the relay or the API and receives from the relay. See [Frappe and ERPNext](adapters/frappe-erpnext.md).                    |
 | [mail_cloudflare](https://github.com/Avunu/mail-addons/tree/18.0/mail_cloudflare) | The Odoo adapter: sends through the relay or the API and receives from the relay. See [Odoo](adapters/odoo.md).                                                          |
-| [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email) | The WordPress plugin: sends every `wp_mail()` message through the API and keeps a log, outbound only. See [WordPress](adapters/wordpress.md).               |
+| [wordpress-cloudflare-email](https://github.com/Avunu/wordpress-cloudflare-email) | The WordPress plugin: sends every `wp_mail()` message through the relay or the API and keeps a log, outbound only. See [WordPress](adapters/wordpress.md).               |
 
 Which ones you need depends on the system and on whether it must receive mail:
 
@@ -33,12 +33,12 @@ Which ones you need depends on the system and on whether it must receive mail:
 
 ```text
 OUTBOUND
-  Odoo / Frappe
+  Odoo / Frappe / WordPress
     -> relay Worker: check the signature and the sender's domain
     -> Cloudflare Email Sending
     -> the recipient's mail server
 
-  WordPress, or an ERP without a relay
+  any of them, without a relay
     -> Cloudflare Email Sending API, with an API token
     -> the recipient's mail server
 
