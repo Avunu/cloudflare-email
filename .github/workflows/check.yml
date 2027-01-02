@@ -1,7 +1,7 @@
 name: Check
 
-# The inbound contract's shared test vectors: recomputed, and still pinned by the tests of every
-# project that signs or verifies a delivery (tools/check-vectors.py). Runs on every push and pull
+# The contracts' shared test vectors: recomputed, and still pinned by the tests of every
+# project that signs or verifies a request (tools/check-vectors.py). Runs on every push and pull
 # request, so a Dependabot submodule bump is gated before it auto-merges.
 on:
   push:

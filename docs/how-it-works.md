@@ -3,7 +3,7 @@ title: How the suite works
 description: How Cloudflare Email sends and receives ERP and website mail through Cloudflare's API and a store-first relay, with no SMTP or IMAP credentials and no lost inbound mail.
 order: 1
 tags: [architecture, design]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
 This page explains how the suite moves mail in and out of Odoo, Frappe, ERPNext and WordPress without a single SMTP or IMAP mailbox in the loop. Read it before you deploy, or when you need to know why a message was delayed rather than lost.
@@ -21,19 +21,24 @@ The suite replaces both directions with APIs and signed web requests.
 
 ## The design at a glance
 
-Outbound and inbound take different paths, and only the inbound path needs the relay.
+Both directions of an ERP's mail can pass through one relay Worker and share one secret.
 
-- **Outbound:** each system calls the [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/) REST API directly, with an API token. The relay is not involved.
+- **Outbound:** Odoo, Frappe and WordPress post each message to the relay, signed with the tenant's secret, and the relay hands it to [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/). They can also call the Email Sending REST API directly with an API token.
 - **Inbound:** Cloudflare Email Routing hands each message to the relay, a multi-tenant Worker. The relay stores the message in R2 first, then pushes it to the right ERP as an HMAC-signed HTTPS request. A Durable Object per tenant keeps retrying until the ERP accepts the message.
 
 ```text
 OUTBOUND
 
-  Odoo / Frappe / WordPress
-        |
-        |  HTTPS POST  /accounts/<ACCOUNT_ID>/email/sending/send
-        |  (Bearer API token)
-        v
+  Odoo / Frappe / WordPress              any of them, without a relay
+        |                                      |
+        |  HTTPS POST  /send/<tenant>          |  HTTPS POST  Email Sending REST API
+        |  (signed with the tenant secret)     |  (Bearer API token)
+        v                                      |
+  Relay Worker                                 |
+     1. check the signature                    |
+     2. check the From domain is the tenant's  |
+        |                                      |
+        v                                      v
   Cloudflare Email Sending  --->  recipient's mail server
 
 
@@ -63,13 +68,17 @@ INBOUND
         +-- any other 4xx, or a 3xx  -> rejected, parked for an operator
 ```
 
-## Outbound: the Email Sending API
+## Outbound: through the relay or straight to the API
 
-Every integration sends with a `POST` to `/accounts/<ACCOUNT_ID>/email/sending/send` on `api.cloudflare.com`, authenticated with an API token that has the **Email Sending: Edit** permission. What each platform does with it:
+A system that has the relay's send URL posts each message to `/send/<tenant>` on the relay, signed with the secret it shares with the relay, which for an ERP is the one it already receives with. The relay sends it through its own Workers binding, so neither the system nor the relay holds a Cloudflare API token. Each tenant can only send from the domains the relay's table gives it, and a request repeated after a lost answer is sent once. The request is specified in the [Outbound contract](reference/outbound-contract.md).
 
-- **Odoo 18** ([Odoo guide](adapters/odoo.md)): an outgoing mail server with the authentication type _Cloudflare Email Sending_ holds the account ID and token instead of a host and password. Odoo's own `mail.mail` queue, failure handling and `From` rewriting are unchanged; only the connection step is replaced.
-- **Frappe 16 and ERPNext** ([Frappe guide](adapters/frappe-erpnext.md)): an Email Domain with **Send via Cloudflare** ticked holds the account ID and token. Each Email Queue entry sent from an account on that domain becomes one API call per recipient. Accounts on other domains keep using SMTP or Frappe Mail.
-- **WordPress** ([WordPress guide](adapters/wordpress.md)): the plugin hooks `wp_mail()` and sends through the same API, with credentials set as constants in `wp-config.php`. It keeps a searchable log of every send and has no inbound half.
+The relay does not store or queue outbound mail: it answers each request with the outcome, and the ERP's own mail queue, or the WordPress plugin's log, holds whatever could not be sent.
+
+Without a relay, a system sends with a `POST` to `/accounts/<ACCOUNT_ID>/email/sending/send` on `api.cloudflare.com`, authenticated with an API token that has the **Email Sending: Edit** permission. What each platform does:
+
+- **Odoo 18** ([Odoo guide](adapters/odoo.md)): an outgoing mail server with the authentication type _Cloudflare Email Sending_ holds the relay's send URL, or an account ID and token, instead of a host and password. Odoo's own `mail.mail` queue, failure handling and `From` rewriting are unchanged; only the connection step is replaced.
+- **Frappe 16 and ERPNext** ([Frappe guide](adapters/frappe-erpnext.md)): an Email Domain with **Send via Cloudflare** ticked holds the relay's send URL, or an account ID and token. Each Email Queue entry sent from an account on that domain becomes one request per recipient. Accounts on other domains keep using SMTP or Frappe Mail.
+- **WordPress** ([WordPress guide](adapters/wordpress.md)): the plugin hooks `wp_mail()` and sends through the relay or the API, with credentials set as constants in `wp-config.php`. It keeps a searchable log of every send and has no inbound half.
 
 Because Cloudflare owns the sending infrastructure, the domain's SPF, DKIM and DMARC records are managed where you onboard the domain, not inside each application.
 
@@ -81,7 +90,7 @@ The shared API client in the Odoo and Frappe adapters enforces Cloudflare's limi
 - 50 recipients per message, To, Cc and Bcc combined.
 - 20 custom headers, 2,048 bytes per header value and 16 KB of custom headers in total. Headers outside Cloudflare's allow-list (the threading headers, the `List-*` headers, `Precedence`, `Auto-Submitted` and anything starting with `X-` are allowed) are dropped.
 
-Network errors and 5xx answers are retried briefly (up to three attempts in total), a 429 waits for `Retry-After` (capped at 10 seconds), and a 401 or 403 fails the rest of the batch at once. Recipients Cloudflare rejects or suppresses synchronously come back to the application as a failure with a reason.
+Network errors and 5xx answers are retried briefly (up to three attempts in total), a 429 waits for `Retry-After` (capped at 10 seconds), and a 401 or 403 fails the rest of the batch at once. Recipients Cloudflare rejects or suppresses synchronously come back to the application as a failure with a reason. Through the relay they are not named one by one, because the Workers binding does not report them.
 
 > [!NOTE]
 > Cloudflare assigns its own `Message-ID` to outbound mail. Odoo and Frappe keep their original ID and add it to `References`, so replies still thread, because mainstream mail clients copy `References` into a reply. The adapters rely on that behavior.
@@ -148,23 +157,23 @@ Rejected and dead messages are not discarded. An operator can list them, read th
 
 ## What you gain
 
-- **No mailbox credentials in the ERP.** Outbound uses an API token. Inbound uses a per-tenant signing secret plus an unguessable URL.
+- **No mailbox credentials in the ERP.** One signing secret per tenant covers sending and receiving, plus an unguessable URL for receiving. No system that sends through the relay holds a Cloudflare API token.
 - **No polling.** Mail arrives as a push the moment the ERP can accept it.
 - **A queue you can inspect.** Every inbound message has a row with its status, attempt count, last HTTP status and the ERP's reference to the record it created.
-- **Tenant isolation.** One client's outage, bad secret or deploy cannot block another client's mail.
+- **Tenant isolation.** One client's outage or bad secret cannot block another client's mail, and no client can send as another.
 - **Deliverability managed in one place.** Sender authentication records live with the domain in Cloudflare.
 
 ## Limitations
 
-- **Asynchronous bounces do not reach Odoo or Frappe.** The `Return-Path` on outbound mail is Cloudflare's, and bounces go to Cloudflare's own bounce subdomain. Only recipients Cloudflare rejects at send time are reported back to the application.
+- **Asynchronous bounces do not reach Odoo or Frappe.** The `Return-Path` on outbound mail is Cloudflare's, and bounces go to Cloudflare's own bounce subdomain. Only recipients Cloudflare rejects at send time are reported back to the application, and not per recipient when the mail goes through the relay.
 - **Reply matching depends on `References`.** Because Cloudflare rewrites `Message-ID`, a client that drops `References` can break threading.
 - **Inbound size.** The Frappe adapter's documentation says the web server refuses messages larger than the site's `max_file_size` (25 MiB by default) before they reach the app. The relay itself has no size limit in its code.
 - **Messages without a `Message-ID`** cannot be deduplicated on retry by Odoo.
-- **Email Routing and the Worker must share a Cloudflare account.** A client who owns their own Cloudflare account therefore needs a dedicated Worker rather than a shared relay.
+- **Email Routing, Email Sending and the Worker must share a Cloudflare account.** A client who owns their own Cloudflare account therefore needs a dedicated Worker rather than a shared relay.
 - **Plans.** The relay needs the Workers Paid plan because it uses Durable Objects.
 
 ## Where to go next
 
-- [Deploying the relay](deploying-the-relay.md): stand up the inbound Worker, its R2 bucket, tenants and secrets.
+- [Deploying the relay](deploying-the-relay.md): stand up the Worker, its R2 bucket, tenants and secrets.
 - [Adapter guides](adapters/README.md): configure Frappe, ERPNext, Odoo or WordPress.
 - [Troubleshooting](troubleshooting.md): diagnose stuck, rejected and missing mail.

@@ -1,0 +1,13 @@
+{
+  "$comment": "Shared test vectors of the relay's outbound contract (docs/reference/outbound-contract.md). Every implementation pins them in its own tests; tools/check-vectors.py checks that each project still does.",
+  "signature": [
+    {
+      "name": "send",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "id": "0123456789abcdef",
+      "body": "hello",
+      "signature": "v1=5857988a9e1ecc94b4afe14f9486faaf347e04c229f3dca64c0003f40954779a"
+    }
+  ]
+}

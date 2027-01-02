@@ -3,10 +3,10 @@ title: Deploying the relay
 description: Deploy the multi-tenant Cloudflare Email Routing relay Worker with R2, Durable Objects, tenants, secrets, routing rules, the ops API and an end-to-end test.
 order: 2
 tags: [deployment, workers, wrangler]
-updated: 2026-10-06
+updated: 2026-12-31
 ---
 
-This page walks you through deploying the relay: the Worker that receives mail from Cloudflare Email Routing and pushes it as a signed HTTPS request to the Odoo or Frappe instance that owns the recipient's domain. Use it when you are standing up a new relay, adding a tenant to an existing one, or checking that a deployment works. For the reasoning behind the design, see [How the suite works](how-it-works.md).
+This page walks you through deploying the relay: the Worker that receives mail from Cloudflare Email Routing and pushes it as a signed HTTPS request to the Odoo or Frappe instance that owns the recipient's domain, and sends those systems' outgoing mail. Use it when you are standing up a new relay, adding a tenant to an existing one, or checking that a deployment works. For the reasoning behind the design, see [How the suite works](how-it-works.md).
 
 ## How the relay behaves
 
@@ -14,16 +14,17 @@ Knowing the moving parts makes the steps easier to follow.
 
 - **Intake.** Email Routing hands the Worker one message per recipient. The Worker looks up the recipient's domain in a tenant table, writes the raw message to R2, and only then queues it.
 - **Queue.** Each tenant gets its own SQLite-backed Durable Object. Its alarm pushes queued messages to the ERP, oldest first, ten per pass, and retries failures on a schedule.
+- **Sending.** `POST /send/<slug>`, signed with the tenant's secret, sends a message through the Worker's `send_email` binding. Nothing outbound is stored: the ERP gets the outcome and keeps its own queue.
 - **Ops API.** The Worker's `fetch()` handler exposes a small bearer-token API for inspecting and retrying messages.
 
-Because the message is stored before it is pushed, an ERP outage, a wrong secret or a bad deploy delays mail but does not lose it. Outbound mail does not pass through this Worker: each ERP calls the Cloudflare Email Sending API directly.
+Because the message is stored before it is pushed, an ERP outage, a wrong secret or a bad deploy delays incoming mail but does not lose it.
 
 ## Prerequisites
 
 You need:
 
 - A Cloudflare account on the Workers Paid plan. Durable Objects require it.
-- The zone for each mail domain in that same account. Email Routing can only hand mail to a Worker in the account that owns the zone.
+- The zone for each mail domain in that same account. Email Routing can only hand mail to a Worker in the account that owns the zone, and the Worker can only send from domains onboarded in its own account.
 - Node.js and Wrangler 4.
 - An ERP instance per tenant with its mail-receiving side set up: the [Odoo module](adapters/odoo.md) or the [Frappe app](adapters/frappe-erpnext.md). Each shows the webhook URL and secret that go into a tenant secret.
 
@@ -37,7 +38,7 @@ The package, `@avunu/email-relay-worker`, holds all of the relay logic. A deploy
 ```text
 index.ts        the wrapper that builds the relay
 tenants.json    the committed tenant table
-wrangler.jsonc  Worker name, account, R2 bucket, Durable Object binding and migration
+wrangler.jsonc  Worker name, account, R2 bucket, Durable Object and sending bindings, migration
 ```
 
 The package is published to the public npm registry. Install it in your deployment repository with `npm install @avunu/email-relay-worker`. No registry authentication is needed.
@@ -74,13 +75,15 @@ Create `wrangler.jsonc`:
 	"r2_buckets": [{ "binding": "INBOX", "bucket_name": "email-relay-inbox" }],
 	"durable_objects": { "bindings": [{ "name": "INBOX_QUEUE", "class_name": "InboxQueue" }] },
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["InboxQueue"] }],
+	"send_email": [{ "name": "EMAIL" }],
 }
 ```
 
-Three details matter:
+Four details matter:
 
 - The bindings must be named `INBOX` (R2) and `INBOX_QUEUE` (Durable Object). The code reads them by those names.
 - The migration uses `new_sqlite_classes`, not `new_classes`, because the queue stores its rows in Durable Object SQLite. Keep the `v1` tag as it is and never edit it.
+- The `send_email` binding must be named `EMAIL`. Leave it out for a relay that only receives; `/send` then answers 403.
 - There are no `vars`. Every tunable lives in the tenant table, and everything sensitive is a Worker secret.
 
 The relay repository's own [wrangler.jsonc](https://github.com/Avunu/email-relay-worker/blob/main/wrangler.jsonc) is the same configuration for local development, with comments on each setting.
@@ -158,6 +161,20 @@ In the Cloudflare dashboard, open the zone, then **Email Routing**, and send the
 
 A recipient whose domain matches no tenant is still refused during the SMTP conversation with "Recipient domain is not served by this relay", so a routing rule for a domain missing from `tenants.json` gets mail refused instead of silently dropped.
 
+## Turn on sending
+
+Skip this section for a relay that only receives.
+
+1. Onboard each domain the ERPs send from for Email Sending, in the Worker's account. In the dashboard this is **Email Sending > Onboard Domain**, or:
+
+   ```bash
+   npx wrangler email sending enable example.com
+   ```
+
+2. Make sure each of those domains is in its tenant's `domains`, or in its `sendDomains` if it receives nothing there. A message from any other domain is refused.
+3. Give the ERP its send URL, `https://<RELAY_HOST>/send/<SLUG>`. It goes in the **Relay Send URL** field of the [Odoo](adapters/odoo.md) outgoing mail server or the [Frappe](adapters/frappe-erpnext.md) Email Domain. The secret is the one already in `TENANT_<SLUG>`; no API token is needed. A [WordPress site](adapters/wordpress.md#send-through-the-relay) is a tenant of its own that only sends.
+4. Run the ERP's connection test, then send a real message. The Worker logs `email_sent`.
+
 ## Check the ops API
 
 The ops API lives on the Worker's `workers.dev` hostname. `GET /health` is public and answers `{"ok":true}`. Every other route needs the token:
@@ -168,7 +185,7 @@ curl -H "Authorization: Bearer <OPS_TOKEN>" https://email-relay.<ACCOUNT_SUBDOMA
 
 If `OPS_TOKEN` is unset or shorter than 32 characters, every route except `/health` answers 404. A missing or wrong token gets 401. Every route is listed in the [Ops API reference](reference/ops-api.md).
 
-For another layer of protection, put a Cloudflare Access policy in front of the hostname, or set `workers_dev` to `false` and use a custom route behind Access. Neither needs a code change.
+For another layer of protection, put a Cloudflare Access policy in front of the hostname, or set `workers_dev` to `false` and use a custom route behind Access. Neither needs a code change. An Access policy must exempt `/send/*`, where the signature is the authentication; otherwise the ERPs meet a login page instead of the relay.
 
 ## Verify a test message end to end
 
@@ -227,6 +244,7 @@ curl -X POST -H "Authorization: Bearer <OPS_TOKEN>" "https://email-relay.<ACCOUN
 3. Set the tenant's secret with `npx wrangler secret put TENANT_<SLUG>`.
 4. In the zone's Email Routing, send the tenant's addresses (or the catch-all) to the Worker.
 5. Send a test message and watch it reach `delivered`, as above.
+6. To send through the relay as well, follow [Turn on sending](#turn-on-sending).
 
 ## Test locally first
 
@@ -252,5 +270,6 @@ The development table in [dev/tenants.json](https://github.com/Avunu/email-relay
 ## Related
 
 - [Tenants and secrets](reference/tenants.md): every field of the tenant table and of the secret.
+- [Outbound contract](reference/outbound-contract.md): the request behind `/send`.
 - [Troubleshooting](troubleshooting.md): what to check when mail is delayed, rejected or missing.
 - [Frappe and ERPNext](adapters/frappe-erpnext.md) and [Odoo](adapters/odoo.md): where the webhook URL and secret come from.

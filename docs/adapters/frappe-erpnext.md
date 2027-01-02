@@ -3,10 +3,10 @@ title: Frappe and ERPNext
 description: Connect a Frappe or ERPNext site running cloudflare_email_delivery to the relay, and check both directions end to end.
 order: 1
 tags: [frappe, erpnext, adapter]
-updated: 2026-12-12
+updated: 2026-12-31
 ---
 
-The [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery) app sends Frappe and ERPNext mail through the Cloudflare Email Sending API and receives it from the relay as a signed webhook. This page covers the part that spans both projects: connecting a site to the relay and checking that mail arrives. The app's own documentation is the authority for installing and configuring it:
+The [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delivery) app sends Frappe and ERPNext mail through the relay, or straight through the Cloudflare Email Sending API, and receives it from the relay as a signed webhook. This page covers the part that spans both projects: connecting a site to the relay and checking that mail arrives. The app's own documentation is the authority for installing and configuring it:
 
 - [Install](https://docs.avunu.net/cloudflare-email-delivery/docs/install/) the app, then [set up sending](https://docs.avunu.net/cloudflare-email-delivery/docs/sending/) on an Email Domain and an Email Account.
 - [Turn on receiving](https://docs.avunu.net/cloudflare-email-delivery/docs/receiving/) on the Email Account. Set the site's `host_name` to its public https address first: the webhook URL is built from it.
@@ -21,7 +21,18 @@ The [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delive
 > [!WARNING]
 > The webhook URL embeds a per-account key, and the secret signs every delivery. Treat both as credentials.
 
-**Regenerate Webhook Secret** changes the secret and keeps the URL, so only the tenant's secret needs updating. Until it is, deliveries are answered 401 and park as `rejected` on the relay, where they can be [retried in bulk](../reference/ops-api.md) once the secret matches.
+## Send through the relay
+
+The relay must have [sending turned on](../deploying-the-relay.md#turn-on-sending).
+
+1. On the Email Domain, tick **Send via Cloudflare** and set **Relay Send URL** to `https://<RELAY_HOST>/send/<SLUG>`.
+2. Save. Saving checks the domain's webhook secret with the relay and sends nothing.
+
+Without a **Relay Send URL**, the domain needs a Cloudflare account ID and API token and calls the API itself.
+
+## Rotating the secret
+
+**Regenerate Webhook Secret** changes the secret and keeps the URL, so only the tenant's secret needs updating. Until it is, deliveries are answered 401 and park as `rejected` on the relay, where they can be [retried in bulk](../reference/ops-api.md) once the secret matches. Mail sent through the relay fails with a 401 in the same period.
 
 ## Check it end to end
 
@@ -33,4 +44,4 @@ The [cloudflare_email_delivery](https://github.com/Avunu/cloudflare_email_delive
 
 - [Adapters overview](README.md): the steps every adapter shares.
 - [How replies thread](https://docs.avunu.net/cloudflare-email-delivery/docs/threading/) when Cloudflare rewrites the `Message-ID`.
-- [Inbound contract](../reference/inbound-contract.md): the request the relay sends.
+- [Inbound contract](../reference/inbound-contract.md) and [Outbound contract](../reference/outbound-contract.md): the requests in each direction.
